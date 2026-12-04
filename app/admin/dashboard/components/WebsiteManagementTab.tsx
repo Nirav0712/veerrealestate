@@ -42,6 +42,7 @@ import {
   Navigation,
 } from 'lucide-react';
 import SeoSettingsForm from './SeoSettingsForm';
+import BuilderConsultationManager from './BuilderConsultationManager';
 
 type ManagementSubTab =
   | 'homepage'
@@ -409,7 +410,6 @@ export default function WebsiteManagementTab({ initialSubTab }: { initialSubTab?
   const settingsData = contentStore.website_settings || {};
   const pageAboutData = contentStore.page_about_us || {};
   const pageContactData = contentStore.page_contact_us || {};
-  const pageBuilderData = contentStore.page_builder_consultation || {};
   const contactFormSettings = contentStore.contact_form_settings || {};
 
   if (loading) {
@@ -1522,52 +1522,7 @@ export default function WebsiteManagementTab({ initialSubTab }: { initialSubTab?
           )}
 
           {pageSection === 'builder_consultation' && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Builder Consultation (/builder-consultation)</h3>
-                  <p className="text-xs text-slate-500">Marketing & sales advisory landing page content for real estate builders.</p>
-                </div>
-                <button
-                  onClick={() => saveSection('page_builder_consultation')}
-                  disabled={savingKey === 'page_builder_consultation'}
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{savingKey === 'page_builder_consultation' ? 'Saving...' : 'Save Builder Page'}</span>
-                </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Page Title</label>
-                <input
-                  type="text"
-                  value={pageBuilderData.title || ''}
-                  onChange={(e) => updateSectionField('page_builder_consultation', ['title'], e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Subtitle</label>
-                <textarea
-                  rows={2}
-                  value={pageBuilderData.subtitle || ''}
-                  onChange={(e) => updateSectionField('page_builder_consultation', ['subtitle'], e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">CTA Button Text</label>
-                <input
-                  type="text"
-                  value={pageBuilderData.ctaText || ''}
-                  onChange={(e) => updateSectionField('page_builder_consultation', ['ctaText'], e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
-                />
-              </div>
-            </div>
+            <BuilderConsultationManager onSaved={loadAllContent} />
           )}
         </div>
       )}

@@ -48,6 +48,7 @@ import CrmKanbanView from './components/CrmKanbanView';
 import SeoSettingsForm from './components/SeoSettingsForm';
 import UserManagementTab from './components/UserManagementTab';
 import WebsiteManagementTab from './components/WebsiteManagementTab';
+import BuilderConsultationManager from './components/BuilderConsultationManager';
 
 type ActiveTab =
   | 'dashboard'
@@ -55,6 +56,7 @@ type ActiveTab =
   | 'projects'
   | 'locations'
   | 'leads'
+  | 'builder_page'
   | 'crm'
   | 'blog'
   | 'content'
@@ -70,6 +72,7 @@ export default function AdminDashboard() {
   // Dynamic Navigation states
   const [propNavOpen, setPropNavOpen] = useState(false);
   const [projNavOpen, setProjNavOpen] = useState(false);
+  const [builderNavOpen, setBuilderNavOpen] = useState(false);
   const [propFilterLocation, setPropFilterLocation] = useState('all');
   const [projFilterLocation, setProjFilterLocation] = useState('all');
 
@@ -1408,24 +1411,82 @@ export default function AdminDashboard() {
               </span>
             </button>
 
-            <button
-              onClick={() => { setActiveTab('leads'); setMobileSidebarOpen(false); }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                activeTab === 'leads'
-                  ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
-                  : 'hover:bg-slate-900 text-slate-300 hover:text-white'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Users className="w-4 h-4" />
-                <span>Builder Leads</span>
+            {/* Builder Leads Navigation with Dropdown Submenu */}
+            <div>
+              <div className="flex items-center">
+                <button
+                  onClick={() => {
+                    setActiveTab('leads');
+                    setBuilderNavOpen(true);
+                    setMobileSidebarOpen(false);
+                  }}
+                  className={`flex-1 flex items-center justify-between px-3.5 py-2.5 rounded-l-xl text-sm font-semibold transition-all ${
+                    activeTab === 'leads'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
+                      : activeTab === 'builder_page'
+                      ? 'bg-slate-900 text-amber-400 font-bold'
+                      : 'hover:bg-slate-900 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Users className="w-4 h-4" />
+                    <span>Builder Leads</span>
+                  </div>
+                  {leadStats.New > 0 && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500 text-white font-bold">
+                      {leadStats.New} new
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={() => setBuilderNavOpen(!builderNavOpen)}
+                  className="px-2 py-2.5 hover:bg-slate-900 text-slate-400 hover:text-white rounded-r-xl transition cursor-pointer"
+                  title="Toggle Builder Leads Submenu"
+                >
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      builderNavOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
               </div>
-              {leadStats.New > 0 && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500 text-white font-bold">
-                  {leadStats.New} new
-                </span>
+
+              {builderNavOpen && (
+                <div className="ml-5 mt-1 pl-3 border-l-2 border-slate-800 space-y-1 text-xs py-1">
+                  <button
+                    onClick={() => {
+                      setActiveTab('leads');
+                      setMobileSidebarOpen(false);
+                    }}
+                    className={`w-full text-left py-1.5 px-2.5 rounded-lg transition flex items-center justify-between cursor-pointer ${
+                      activeTab === 'leads'
+                        ? 'bg-amber-500/20 text-amber-400 font-bold'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
+                    }`}
+                  >
+                    <span>• All Builder Leads</span>
+                    {leadStats.New > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
+                        {leadStats.New}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setActiveTab('builder_page');
+                      setMobileSidebarOpen(false);
+                    }}
+                    className={`w-full text-left py-1.5 px-2.5 rounded-lg transition cursor-pointer ${
+                      activeTab === 'builder_page'
+                        ? 'bg-amber-500/20 text-amber-400 font-bold'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
+                    }`}
+                  >
+                    • Manage Consultation Page
+                  </button>
+                </div>
               )}
-            </button>
+            </div>
 
             {/* CRM Module (Customer Inquiries) */}
             <button
@@ -1567,6 +1628,7 @@ export default function AdminDashboard() {
               {activeTab === 'projects' && 'Project Management'}
               {activeTab === 'locations' && 'Dynamic Locations'}
               {activeTab === 'leads' && 'Builder Consultation Leads'}
+              {activeTab === 'builder_page' && 'Manage Builder Consultation Page'}
               {activeTab === 'crm' && 'CRM Inquiries & Pipeline'}
               {activeTab === 'blog' && 'Blog & Articles CMS'}
               {activeTab === 'content' && 'Website Content Management'}
@@ -1627,6 +1689,19 @@ export default function AdminDashboard() {
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 New Blog Post
+              </button>
+            )}
+
+            {activeTab === 'leads' && (
+              <button
+                onClick={() => {
+                  setActiveTab('builder_page');
+                  setBuilderNavOpen(true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider shadow-md shadow-amber-500/20 flex items-center gap-2 cursor-pointer transition-all"
+              >
+                <Edit3 className="w-4 h-4 stroke-[2.5]" />
+                Manage Consultation Page
               </button>
             )}
 
@@ -2401,6 +2476,19 @@ export default function AdminDashboard() {
               )}
             </div>
           </div>
+        )}
+
+        {/* ========================================================
+            TAB 5A-2: BUILDER CONSULTATION PAGE CMS (/builder-consultation)
+            ======================================================== */}
+        {activeTab === 'builder_page' && (
+          <BuilderConsultationManager
+            onOpenLeads={() => {
+              setActiveTab('leads');
+              setBuilderNavOpen(true);
+            }}
+            onSaved={loadAllData}
+          />
         )}
 
         {/* ========================================================
