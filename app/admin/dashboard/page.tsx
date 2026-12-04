@@ -348,17 +348,28 @@ export default function AdminDashboard() {
 
   const openNewPropertyModal = () => {
     setEditingProp(null);
+    const activeLocs = locations.filter((l) => l.active !== false);
+    const defaultPropLoc =
+      (propFilterLocation !== 'all' &&
+      propFilterLocation !== 'East' &&
+      propFilterLocation !== 'West'
+        ? activeLocs.find((l) => l.name === propFilterLocation)
+        : null) ||
+      activeLocs.find((l) => l.name !== 'East Ahmedabad' && l.name !== 'West Ahmedabad') ||
+      activeLocs[0] ||
+      null;
+
     setPropFormData({
       title: '',
       price: 0,
       priceOnRequest: false,
       isNegotiable: true,
       maintenanceCharges: '',
-      location: locations[0]?.name || 'East Ahmedabad',
-      locationId: locations[0]?.id || null,
+      location: defaultPropLoc?.name || 'East Ahmedabad',
+      locationId: defaultPropLoc?.id || null,
       locality: '',
       address: '',
-      pincode: '',
+      pincode: defaultPropLoc?.pincode || '',
       type: 'Apartment',
       status: 'For Sale',
       transaction: 'resale',
@@ -430,12 +441,23 @@ export default function AdminDashboard() {
 
   const openEditPropertyModal = async (p: any) => {
     setEditingProp(p);
+    const resolveLocId = (item: any) => {
+      if (item.locationId) return item.locationId;
+      if (item.location) {
+        const matched = locations.find(
+          (l) => l.name.toLowerCase() === String(item.location).trim().toLowerCase()
+        );
+        if (matched) return matched.id;
+      }
+      return null;
+    };
     try {
       const res = await fetch(`/api/properties/${p.id}`);
       if (res.ok) {
         const fullData = await res.json();
         setPropFormData({
           ...fullData,
+          locationId: resolveLocId(fullData),
           images: Array.isArray(fullData.images) ? fullData.images : [],
           amenities: Array.isArray(fullData.amenities) ? fullData.amenities : [],
           approvals: Array.isArray(fullData.approvals) ? fullData.approvals : [],
@@ -443,6 +465,7 @@ export default function AdminDashboard() {
       } else {
         setPropFormData({
           ...p,
+          locationId: resolveLocId(p),
           images: Array.isArray(p.images) ? p.images : [],
           amenities: Array.isArray(p.amenities) ? p.amenities : [],
           approvals: Array.isArray(p.approvals) ? p.approvals : [],
@@ -451,6 +474,7 @@ export default function AdminDashboard() {
     } catch {
       setPropFormData({
         ...p,
+        locationId: resolveLocId(p),
         images: Array.isArray(p.images) ? p.images : [],
         amenities: Array.isArray(p.amenities) ? p.amenities : [],
         approvals: Array.isArray(p.approvals) ? p.approvals : [],
@@ -567,6 +591,24 @@ export default function AdminDashboard() {
 
   const openNewProjectModal = () => {
     setEditingProj(null);
+    const activeLocs = locations.filter((l) => l.active !== false);
+    const initialZone = projFilterLocation === 'West' ? 'West' : 'East';
+    const defaultLoc =
+      (projFilterLocation !== 'all' &&
+      projFilterLocation !== 'East' &&
+      projFilterLocation !== 'West'
+        ? activeLocs.find((l) => l.name === projFilterLocation)
+        : null) ||
+      activeLocs.find(
+        (l) =>
+          l.zone === initialZone &&
+          l.name !== 'East Ahmedabad' &&
+          l.name !== 'West Ahmedabad'
+      ) ||
+      activeLocs.find((l) => l.zone === initialZone) ||
+      activeLocs[0] ||
+      null;
+
     setProjFormData({
       name: '',
       projectCode: '',
@@ -576,11 +618,14 @@ export default function AdminDashboard() {
       description: '',
       category: 'Residential',
       status: 'Under Construction',
-      zone: 'East',
-      locationName: locations[0]?.name || 'Narol, Ahmedabad',
-      locationId: locations[0]?.id || null,
+      zone:
+        defaultLoc?.zone === 'West' || defaultLoc?.zone === 'East'
+          ? defaultLoc.zone
+          : initialZone,
+      locationName: defaultLoc?.name || '',
+      locationId: defaultLoc?.id || null,
       fullAddress: '',
-      pincode: '',
+      pincode: defaultLoc?.pincode || '',
       priceMin: 2500000,
       priceMax: 5000000,
       displayPrice: '₹ 25 Lakh Onwards',
@@ -630,6 +675,16 @@ export default function AdminDashboard() {
 
   const openEditProjectModal = async (proj: any) => {
     setEditingProj(proj);
+    const resolveLocId = (p: any) => {
+      if (p.locationId) return p.locationId;
+      if (p.locationName) {
+        const matched = locations.find(
+          (l) => l.name.toLowerCase() === String(p.locationName).trim().toLowerCase()
+        );
+        if (matched) return matched.id;
+      }
+      return null;
+    };
     try {
       // Fetch fresh project with floor plans
       const res = await fetch(`/api/projects/${proj.id}`);
@@ -637,16 +692,26 @@ export default function AdminDashboard() {
         const fullData = await res.json();
         setProjFormData({
           ...fullData,
+          locationId: resolveLocId(fullData),
+          fullAddress: fullData.fullAddress || fullData.address || '',
           galleryImages: Array.isArray(fullData.galleryImages) ? fullData.galleryImages : [],
           floorPlans: Array.isArray(fullData.floorPlans) ? fullData.floorPlans : [],
           amenities: Array.isArray(fullData.amenities) ? fullData.amenities : [],
           approvals: Array.isArray(fullData.approvals) ? fullData.approvals : [],
         });
       } else {
-        setProjFormData(proj);
+        setProjFormData({
+          ...proj,
+          locationId: resolveLocId(proj),
+          fullAddress: proj.fullAddress || proj.address || '',
+        });
       }
     } catch {
-      setProjFormData(proj);
+      setProjFormData({
+        ...proj,
+        locationId: resolveLocId(proj),
+        fullAddress: proj.fullAddress || proj.address || '',
+      });
     }
     setShowProjModal(true);
   };
@@ -1911,7 +1976,24 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <div className="flex items-center gap-3 w-full md:w-auto">
+              <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                <select
+                  value={propFilterLocation}
+                  onChange={(e) => setPropFilterLocation(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-700"
+                >
+                  <option value="all">All Locations</option>
+                  <option value="East">East Ahmedabad</option>
+                  <option value="West">West Ahmedabad</option>
+                  {locations
+                    .filter((l) => l.name !== 'East Ahmedabad' && l.name !== 'West Ahmedabad' && l.active !== false)
+                    .map((loc) => (
+                      <option key={loc.id} value={loc.name}>
+                        {loc.name}
+                      </option>
+                    ))}
+                </select>
+
                 <select
                   value={propFilterType}
                   onChange={(e) => setPropFilterType(e.target.value)}
@@ -1958,11 +2040,27 @@ export default function AdminDashboard() {
                       .filter((p) => {
                         if (propFilterType !== 'all' && p.type !== propFilterType) return false;
                         if (propFilterStatus !== 'all' && p.status !== propFilterStatus) return false;
+                        if (propFilterLocation !== 'all') {
+                          const fl = propFilterLocation.toLowerCase();
+                          const locStr = `${p.location || ''} ${p.locality || ''} ${p.address || ''}`.toLowerCase();
+                          if (fl === 'east' || fl === 'east ahmedabad') {
+                            const matchedLoc = locations.find((l) => l.id === p.locationId);
+                            if (!locStr.includes('east') && matchedLoc?.zone !== 'East') return false;
+                          } else if (fl === 'west' || fl === 'west ahmedabad') {
+                            const matchedLoc = locations.find((l) => l.id === p.locationId);
+                            if (!locStr.includes('west') && matchedLoc?.zone !== 'West') return false;
+                          } else {
+                            const matchedLoc = locations.find((l) => l.name.toLowerCase() === fl);
+                            if (!locStr.includes(fl) && (!matchedLoc || p.locationId !== matchedLoc.id)) return false;
+                          }
+                        }
                         if (propSearch) {
                           const s = propSearch.toLowerCase();
                           return (
                             p.title?.toLowerCase().includes(s) ||
                             p.location?.toLowerCase().includes(s) ||
+                            p.address?.toLowerCase().includes(s) ||
+                            p.locality?.toLowerCase().includes(s) ||
                             p.propertyCode?.toLowerCase().includes(s)
                           );
                         }
@@ -2064,7 +2162,24 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <div className="flex items-center gap-3 w-full md:w-auto">
+              <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                <select
+                  value={projFilterLocation}
+                  onChange={(e) => setProjFilterLocation(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-700"
+                >
+                  <option value="all">All Locations</option>
+                  <option value="East">East Ahmedabad</option>
+                  <option value="West">West Ahmedabad</option>
+                  {locations
+                    .filter((l) => l.name !== 'East Ahmedabad' && l.name !== 'West Ahmedabad' && l.active !== false)
+                    .map((loc) => (
+                      <option key={loc.id} value={loc.name}>
+                        {loc.name}
+                      </option>
+                    ))}
+                </select>
+
                 <select
                   value={projFilterZone}
                   onChange={(e) => setProjFilterZone(e.target.value)}
@@ -2096,12 +2211,25 @@ export default function AdminDashboard() {
                     {projectsList
                       .filter((p) => {
                         if (projFilterZone !== 'all' && p.zone !== projFilterZone) return false;
+                        if (projFilterLocation !== 'all') {
+                          const fl = projFilterLocation.toLowerCase();
+                          const locStr = `${p.locationName || ''} ${p.fullAddress || ''}`.toLowerCase();
+                          if (fl === 'east' || fl === 'east ahmedabad') {
+                            if (p.zone !== 'East' && !locStr.includes('east')) return false;
+                          } else if (fl === 'west' || fl === 'west ahmedabad') {
+                            if (p.zone !== 'West' && !locStr.includes('west')) return false;
+                          } else {
+                            const matchedLoc = locations.find((l) => l.name.toLowerCase() === fl);
+                            if (!locStr.includes(fl) && (!matchedLoc || p.locationId !== matchedLoc.id)) return false;
+                          }
+                        }
                         if (projSearch) {
                           const s = projSearch.toLowerCase();
                           return (
                             p.name?.toLowerCase().includes(s) ||
                             p.builderName?.toLowerCase().includes(s) ||
-                            p.locationName?.toLowerCase().includes(s)
+                            p.locationName?.toLowerCase().includes(s) ||
+                            p.fullAddress?.toLowerCase().includes(s)
                           );
                         }
                         return true;
@@ -2117,9 +2245,14 @@ export default function AdminDashboard() {
                                 <div className="w-12 h-12 rounded-lg bg-slate-100 relative overflow-hidden flex-shrink-0 border border-slate-200">
                                   <Image src={cover} alt={p.name} fill className="object-cover" unoptimized />
                                 </div>
-                                <div>
+                                <div className="min-w-0">
                                   <div className="font-bold text-slate-900 leading-tight">{p.name}</div>
-                                  <div className="text-[11px] text-slate-400 mt-0.5">{p.locationName || p.zone}</div>
+                                  <div className="text-[11px] text-amber-700 font-semibold mt-0.5">{p.locationName || p.zone}</div>
+                                  {p.fullAddress && (
+                                    <div className="text-[10px] text-slate-400 truncate max-w-[260px]" title={p.fullAddress}>
+                                      {p.fullAddress}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </td>
@@ -2196,60 +2329,75 @@ export default function AdminDashboard() {
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3 px-4">Location Name</th>
-                    <th className="py-3 px-4">Slug</th>
-                    <th className="py-3 px-4">Zone</th>
-                    <th className="py-3 px-4">Linked Properties</th>
-                    <th className="py-3 px-4">Linked Projects</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {locations.map((loc) => (
-                    <tr key={loc.id} className="hover:bg-slate-50/60">
-                      <td className="py-3 px-4 font-semibold text-slate-900">{loc.name}</td>
-                      <td className="py-3 px-4 font-mono text-xs text-slate-500">{loc.slug}</td>
-                      <td className="py-3 px-4">
-                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                          {loc.zone}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-xs font-bold text-slate-700">{loc.propertyCount || 0}</td>
-                      <td className="py-3 px-4 text-xs font-bold text-slate-700">{loc.projectCount || 0}</td>
-                      <td className="py-3 px-4">
-                        <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                            loc.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          {loc.active ? 'Active' : 'Disabled'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => openEditLocationModal(loc)}
-                            className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50 cursor-pointer"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => deleteLocation(loc)}
-                            className="p-1.5 text-red-600 hover:text-red-800 rounded-lg hover:bg-red-50 cursor-pointer"
-                            title="Safe Delete"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th className="py-3 px-4">Location Name</th>
+                      <th className="py-3 px-4">City &amp; Pincode</th>
+                      <th className="py-3 px-4">Zone</th>
+                      <th className="py-3 px-4">Linked Properties</th>
+                      <th className="py-3 px-4">Linked Projects</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {locations.map((loc) => (
+                      <tr key={loc.id} className="hover:bg-slate-50/60">
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                            <span>{loc.name}</span>
+                            {Boolean(loc.featured) && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                Featured
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-400">{loc.slug}</div>
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-600">
+                          <div>{loc.city || 'Ahmedabad'}{loc.state ? `, ${loc.state}` : ''}</div>
+                          {loc.pincode && <div className="text-[11px] text-slate-400 font-mono">{loc.pincode}</div>}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            {loc.zone}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-xs font-bold text-slate-700">{loc.propertyCount || 0}</td>
+                        <td className="py-3 px-4 text-xs font-bold text-slate-700">{loc.projectCount || 0}</td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                              loc.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {loc.active ? 'Active' : 'Disabled'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => openEditLocationModal(loc)}
+                              className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50 cursor-pointer"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => deleteLocation(loc)}
+                              className="p-1.5 text-red-600 hover:text-red-800 rounded-lg hover:bg-red-50 cursor-pointer"
+                              title="Safe Delete"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
@@ -3702,27 +3850,59 @@ export default function AdminDashboard() {
 
                 {/* 3. Location */}
                 <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200/80 space-y-3">
-                  <h4 className="font-bold text-slate-900 text-sm">3. Location Specifications</h4>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-bold text-slate-900 text-sm">3. Location &amp; Address Specifications</h4>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPropModal(false);
+                        setActiveTab('locations');
+                      }}
+                      className="text-[11px] font-bold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer"
+                    >
+                      + Manage Locations
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
                       <label className="font-semibold text-slate-700 mb-1 block">Micro-Market / Location *</label>
                       <select
-                        value={propFormData.locationId || ''}
+                        value={
+                          propFormData.locationId
+                            ? String(propFormData.locationId)
+                            : propFormData.location
+                            ? '__custom__'
+                            : ''
+                        }
                         onChange={(e) => {
-                          const selected = locations.find((l) => l.id === parseInt(e.target.value));
+                          const val = e.target.value;
+                          if (val === '' || val === '__custom__') {
+                            setPropFormData({
+                              ...propFormData,
+                              locationId: null,
+                              location: val === '' ? '' : propFormData.location,
+                            });
+                            return;
+                          }
+                          const selected = locations.find((l) => l.id === parseInt(val, 10));
                           setPropFormData({
                             ...propFormData,
                             locationId: selected ? selected.id : null,
                             location: selected ? selected.name : propFormData.location,
+                            pincode: propFormData.pincode || selected?.pincode || '',
                           });
                         }}
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800"
                       >
-                        {locations.map((loc) => (
-                          <option key={loc.id} value={loc.id}>
-                            {loc.name} ({loc.zone})
-                          </option>
-                        ))}
+                        <option value="">-- Select Location --</option>
+                        {locations
+                          .filter((l) => l.active !== false || l.id === propFormData.locationId)
+                          .map((loc) => (
+                            <option key={loc.id} value={loc.id}>
+                              {loc.name} ({loc.zone})
+                            </option>
+                          ))}
+                        <option value="__custom__">Custom / Other Location</option>
                       </select>
                     </div>
 
@@ -3744,6 +3924,29 @@ export default function AdminDashboard() {
                         placeholder="382405"
                         value={propFormData.pincode || ''}
                         onChange={(e) => setPropFormData({ ...propFormData, pincode: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="font-semibold text-slate-700 mb-1 block">Location Display Name</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Science City, Ahmedabad"
+                        value={propFormData.location || ''}
+                        onChange={(e) => setPropFormData({ ...propFormData, location: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="font-semibold text-slate-700 mb-1 block">Full Street Address</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Flat No / Block, Society Name, Road, Area, Ahmedabad"
+                        value={propFormData.address || ''}
+                        onChange={(e) => setPropFormData({ ...propFormData, address: e.target.value })}
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
                       />
                     </div>
@@ -4154,6 +4357,116 @@ export default function AdminDashboard() {
                       rows={3}
                       value={projFormData.description || ''}
                       onChange={(e) => setProjFormData({ ...projFormData, description: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Location & Address Details */}
+                <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200/80 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                      <MapPin className="w-4 h-4 text-amber-600" />
+                      Location &amp; Site Address
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowProjModal(false);
+                        setActiveTab('locations');
+                      }}
+                      className="text-[11px] font-bold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer"
+                    >
+                      + Manage Locations
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="font-semibold text-slate-700 mb-1 block">Micro-Market / Location *</label>
+                      <select
+                        value={
+                          projFormData.locationId
+                            ? String(projFormData.locationId)
+                            : projFormData.locationName
+                            ? '__custom__'
+                            : ''
+                        }
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === '') {
+                            setProjFormData({
+                              ...projFormData,
+                              locationId: null,
+                              locationName: '',
+                            });
+                            return;
+                          }
+                          if (val === '__custom__') {
+                            setProjFormData({
+                              ...projFormData,
+                              locationId: null,
+                            });
+                            return;
+                          }
+                          const selected = locations.find((l) => l.id === parseInt(val, 10));
+                          setProjFormData({
+                            ...projFormData,
+                            locationId: selected ? selected.id : null,
+                            locationName: selected ? selected.name : projFormData.locationName,
+                            zone:
+                              selected && (selected.zone === 'East' || selected.zone === 'West')
+                                ? selected.zone
+                                : projFormData.zone,
+                            pincode: projFormData.pincode || selected?.pincode || '',
+                          });
+                        }}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800"
+                      >
+                        <option value="">-- Select Location --</option>
+                        {locations
+                          .filter((l) => l.active !== false || l.id === projFormData.locationId)
+                          .map((loc) => (
+                            <option key={loc.id} value={loc.id}>
+                              {loc.name} ({loc.zone})
+                            </option>
+                          ))}
+                        <option value="__custom__">Custom / Other Location Name</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="font-semibold text-slate-700 mb-1 block">Location / Area Display Name *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Science City, Ahmedabad"
+                        value={projFormData.locationName || ''}
+                        onChange={(e) => setProjFormData({ ...projFormData, locationName: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-semibold text-slate-700 mb-1 block">Pincode</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 380060"
+                        value={projFormData.pincode || ''}
+                        onChange={(e) => setProjFormData({ ...projFormData, pincode: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 mb-1 block">Full Site Address *</label>
+                    <textarea
+                      rows={2}
+                      required={projFormData.publishStatus !== 'draft'}
+                      placeholder="e.g. Beside Avalon Park, Near S.P. Ring Road, Vatva, Ahmedabad - 382445"
+                      value={projFormData.fullAddress || ''}
+                      onChange={(e) => setProjFormData({ ...projFormData, fullAddress: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
                     />
                   </div>
@@ -4642,14 +4955,68 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-2">
-                  <input
-                    type="checkbox"
-                    id="locActive"
-                    checked={locFormData.active !== false}
-                    onChange={(e) => setLocFormData({ ...locFormData, active: e.target.checked })}
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 mb-1 block">State</label>
+                    <input
+                      type="text"
+                      value={locFormData.state || 'Gujarat'}
+                      onChange={(e) => setLocFormData({ ...locFormData, state: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 mb-1 block">Pincode</label>
+                    <input
+                      type="text"
+                      placeholder="380060"
+                      value={locFormData.pincode || ''}
+                      onChange={(e) => setLocFormData({ ...locFormData, pincode: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 mb-1 block">Sort Order</label>
+                    <input
+                      type="number"
+                      value={locFormData.sortOrder || 0}
+                      onChange={(e) => setLocFormData({ ...locFormData, sortOrder: parseInt(e.target.value, 10) || 0 })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 mb-1 block">Description (Optional)</label>
+                  <textarea
+                    rows={2}
+                    placeholder="Micro-market highlights, connectivity, landmarks..."
+                    value={locFormData.description || ''}
+                    onChange={(e) => setLocFormData({ ...locFormData, description: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
                   />
-                  <label htmlFor="locActive" className="font-semibold text-slate-700">Active (Visible in public filters &amp; selectors)</label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-5 pt-2">
+                  <label htmlFor="locActive" className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                    <input
+                      type="checkbox"
+                      id="locActive"
+                      checked={locFormData.active !== false}
+                      onChange={(e) => setLocFormData({ ...locFormData, active: e.target.checked })}
+                    />
+                    <span>Active (Visible in selectors)</span>
+                  </label>
+
+                  <label htmlFor="locFeatured" className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                    <input
+                      type="checkbox"
+                      id="locFeatured"
+                      checked={Boolean(locFormData.featured)}
+                      onChange={(e) => setLocFormData({ ...locFormData, featured: e.target.checked })}
+                    />
+                    <span>Featured Location</span>
+                  </label>
                 </div>
 
                 <div className="pt-3 flex justify-end gap-2 border-t border-slate-150">

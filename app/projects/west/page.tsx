@@ -139,7 +139,11 @@ export default function EastProjectPage() {
       project.bedrooms < parseInt(filters.bedrooms)
     )
       return false;
-    if (filters.location && !project.location.toLowerCase().includes(filters.location.toLowerCase()))
+    if (
+      filters.location &&
+      !project.location.toLowerCase().includes(filters.location.toLowerCase()) &&
+      !(project.address || '').toLowerCase().includes(filters.location.toLowerCase())
+    )
       return false;
     if (
       filters.minPrice &&

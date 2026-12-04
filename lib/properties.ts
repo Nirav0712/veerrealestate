@@ -3,6 +3,10 @@ export interface Property {
     title: string;
     price: number;
     location: string;
+    locationId?: number;
+    locality?: string;
+    address?: string;
+    pincode?: string;
     type: 'Villa' | 'Apartment' | 'House' | 'Condo' | 'Land' | 'Retail';
     status: 'For Sale' | 'For Rent';
     bedrooms: number;
@@ -142,6 +146,8 @@ export const filterPropertiesHelper = (properties: Property[], filters: {
         const searchTerm = filters.location.toLowerCase();
         properties = properties.filter(p =>
             p.location.toLowerCase().includes(searchTerm) ||
+            (p.locality || '').toLowerCase().includes(searchTerm) ||
+            (p.address || '').toLowerCase().includes(searchTerm) ||
             p.title.toLowerCase().includes(searchTerm)
         );
     }

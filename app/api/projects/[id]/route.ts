@@ -202,6 +202,36 @@ export async function PUT(
       ? specifications
       : (() => { try { return JSON.parse(specifications); } catch { return {}; } })();
 
+    let resolvedLocationId: number | null = locationId ? Number(locationId) : null;
+    let resolvedLocationName: string | null = locationName ? String(locationName).trim() : null;
+
+    if (resolvedLocationId && !resolvedLocationName) {
+      const [locRows] = await pool.query<RowDataPacket[]>(
+        'SELECT name FROM locations WHERE id = ? LIMIT 1',
+        [resolvedLocationId]
+      );
+      if (locRows.length > 0) {
+        resolvedLocationName = locRows[0].name;
+      }
+    } else if (!resolvedLocationId && resolvedLocationName && body.locationId === undefined) {
+      const [locRows] = await pool.query<RowDataPacket[]>(
+        'SELECT id FROM locations WHERE LOWER(name) = LOWER(?) LIMIT 1',
+        [resolvedLocationName]
+      );
+      if (locRows.length > 0) {
+        resolvedLocationId = locRows[0].id;
+      }
+    }
+
+    const resolvedFullAddress =
+      (body.fullAddress !== undefined
+        ? String(body.fullAddress || '').trim()
+        : body.address !== undefined
+        ? String(body.address || '').trim()
+        : fullAddress
+        ? String(fullAddress).trim()
+        : '') || null;
+
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
@@ -231,9 +261,9 @@ export async function PUT(
           category,
           status,
           zone,
-          locationId ? Number(locationId) : null,
-          locationName || null,
-          fullAddress || null,
+          resolvedLocationId,
+          resolvedLocationName,
+          resolvedFullAddress,
           pincode || null,
           latitude ? Number(latitude) : null,
           longitude ? Number(longitude) : null,

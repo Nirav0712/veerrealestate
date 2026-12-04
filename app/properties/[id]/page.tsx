@@ -388,6 +388,14 @@ export default function PropertyDetailsPage() {
                                                 <span className="font-semibold text-secondary capitalize">{property.transaction}</span>
                                             </div>
                                         )}
+                                        {(property.address || property.locality || property.pincode) && (
+                                            <div className="flex justify-between py-3 border-b border-gray-200 col-span-2 gap-4">
+                                                <span className="text-gray-600 shrink-0">Address:</span>
+                                                <span className="font-semibold text-secondary text-right">
+                                                    {[property.address, property.locality, property.location, property.pincode].filter(Boolean).join(', ')}
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
 

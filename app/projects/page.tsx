@@ -203,14 +203,22 @@ function AllProjectsContent() {
       // Location filter
       if (selectedLocation !== 'all') {
         const locLower = selectedLocation.toLowerCase();
-        const pLoc = p.location.toLowerCase();
+        const pLoc = (p.location || '').toLowerCase();
+        const pAddr = (p.address || '').toLowerCase();
         const pZone = p.zone ? p.zone.toLowerCase() : '';
         if (locLower === 'east' || locLower === 'east ahmedabad') {
           if (!pLoc.includes('east') && pZone !== 'east') return false;
         } else if (locLower === 'west' || locLower === 'west ahmedabad') {
           if (!pLoc.includes('west') && pZone !== 'west') return false;
         } else {
-          if (!pLoc.includes(locLower)) return false;
+          const matchedLoc = locations.find((l) => l.name.toLowerCase() === locLower);
+          if (
+            !pLoc.includes(locLower) &&
+            !pAddr.includes(locLower) &&
+            (!matchedLoc || p.locationId !== matchedLoc.id)
+          ) {
+            return false;
+          }
         }
       }
 
@@ -328,11 +336,18 @@ function AllProjectsContent() {
                     <option value="all">All Locations</option>
                     <option value="East">East Ahmedabad</option>
                     <option value="West">West Ahmedabad</option>
-                    {locations.map((loc) => (
-                      <option key={loc.id} value={loc.name}>
-                        {loc.name}
-                      </option>
-                    ))}
+                    {locations
+                      .filter(
+                        (loc, idx, arr) =>
+                          loc.name !== 'East Ahmedabad' &&
+                          loc.name !== 'West Ahmedabad' &&
+                          arr.findIndex((x) => x.name.toLowerCase() === loc.name.toLowerCase()) === idx
+                      )
+                      .map((loc) => (
+                        <option key={loc.id} value={loc.name}>
+                          {loc.name}
+                        </option>
+                      ))}
                   </select>
                 </div>
 

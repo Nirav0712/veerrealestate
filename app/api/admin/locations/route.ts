@@ -36,11 +36,11 @@ export async function GET(req: NextRequest) {
     const sql = `
       SELECT
         l.*,
-        (SELECT COUNT(*) FROM properties p WHERE p.locationId = l.id) as propertyCount,
-        (SELECT COUNT(*) FROM projects pr WHERE pr.locationId = l.id) as projectCount
+        (SELECT COUNT(*) FROM properties p WHERE p.locationId = l.id OR (p.locationId IS NULL AND LOWER(p.location) LIKE CONCAT('%', LOWER(l.name), '%'))) as propertyCount,
+        (SELECT COUNT(*) FROM projects pr WHERE pr.locationId = l.id OR (pr.locationId IS NULL AND (LOWER(pr.locationName) LIKE CONCAT('%', LOWER(l.name), '%') OR LOWER(pr.fullAddress) LIKE CONCAT('%', LOWER(l.name), '%')))) as projectCount
       FROM locations l
       ${whereSql}
-      ORDER BY l.name ASC
+      ORDER BY l.featured DESC, l.sortOrder ASC, l.name ASC
     `;
 
     const [rows] = await pool.query<RowDataPacket[]>(sql, params);

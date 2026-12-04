@@ -154,9 +154,8 @@ export default function EastProjectPage() {
 
     if (
       filters.location &&
-      !project.location
-        .toLowerCase()
-        .includes(filters.location.toLowerCase())
+      !project.location.toLowerCase().includes(filters.location.toLowerCase()) &&
+      !(project.address || '').toLowerCase().includes(filters.location.toLowerCase())
     )
       return false;
 
