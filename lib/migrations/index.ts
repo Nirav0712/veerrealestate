@@ -15,7 +15,7 @@ export async function runMigrations(): Promise<void> {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
       `);
 
-      const [migRows]: any = await conn.query('SELECT version FROM _schema_migrations WHERE version = 6');
+      const [migRows]: any = await conn.query('SELECT version FROM _schema_migrations WHERE version = 7');
       if (migRows && migRows.length > 0) {
         return;
       }
@@ -661,12 +661,24 @@ export async function runMigrations(): Promise<void> {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
+      // 9. Add otherInformation and crmInquiryId columns to builder_leads if missing
+      const [blCols]: any = await conn.query('SHOW COLUMNS FROM builder_leads');
+      const blColNames = blCols.map((c: any) => c.Field);
+      if (!blColNames.includes('otherInformation')) {
+        await conn.query('ALTER TABLE builder_leads ADD COLUMN otherInformation TEXT NULL AFTER mainChallenge');
+      }
+      if (!blColNames.includes('crmInquiryId')) {
+        await conn.query('ALTER TABLE builder_leads ADD COLUMN crmInquiryId INT NULL AFTER source');
+        await conn.query('ALTER TABLE builder_leads ADD INDEX idx_builder_leads_crm_id (crmInquiryId)');
+      }
+
       // Record migration version
       await conn.query('INSERT IGNORE INTO _schema_migrations (version) VALUES (2)');
       await conn.query('INSERT IGNORE INTO _schema_migrations (version) VALUES (3)');
       await conn.query('INSERT IGNORE INTO _schema_migrations (version) VALUES (4)');
       await conn.query('INSERT IGNORE INTO _schema_migrations (version) VALUES (5)');
       await conn.query('INSERT IGNORE INTO _schema_migrations (version) VALUES (6)');
+      await conn.query('INSERT IGNORE INTO _schema_migrations (version) VALUES (7)');
 
       console.log('[migrations] All migrations completed successfully.');
     } catch (err) {

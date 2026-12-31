@@ -19,10 +19,12 @@ import {
   MessageSquare,
   Compass,
   Lock,
+  AlertCircle,
 } from "lucide-react";
-import type {
-  BuilderConsultationContent,
-  BuilderIconKey,
+import {
+  buildBuilderConsultationWhatsappUrl,
+  type BuilderConsultationContent,
+  type BuilderIconKey,
 } from "@/lib/builder-consultation";
 
 const playfair = Playfair_Display({
@@ -39,6 +41,7 @@ interface ConsultationFormData {
   projectLocation: string;
   projectStage: string;
   mainChallenge: string;
+  otherInformation: string;
 }
 
 function renderBuilderIcon(icon: BuilderIconKey, className: string) {
@@ -86,14 +89,21 @@ export default function BuilderConsultationClient({
     projectLocation: "",
     projectStage: "",
     mainChallenge: "",
+    otherInformation: "",
   });
 
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [submittedWhatsappUrl, setSubmittedWhatsappUrl] = useState("");
+  const [popupBlocked, setPopupBlocked] = useState(false);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >
   ) => {
+    if (errorMessage) setErrorMessage("");
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
@@ -107,46 +117,89 @@ export default function BuilderConsultationClient({
     }
   };
 
-  const whatsappDigits = (
-    content.hero.whatsappNumber || "919727027052"
-  ).replace(/[^\d]/g, "");
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+
+    setErrorMessage("");
+    setPopupBlocked(false);
+
+    // Step 1: Validate all required form fields & basic phone format (no OTP)
+    if (formData.fullName.trim().length < 2) {
+      setErrorMessage("Please enter your full name (minimum 2 characters).");
+      return;
+    }
+
+    const normalizedPhone = formData.phone.replace(/[\s\-()]/g, "");
+    if (!/^\+?[0-9]{10,15}$/.test(normalizedPhone)) {
+      setErrorMessage("Please enter a valid 10-15 digit WhatsApp / phone number.");
+      return;
+    }
+
+    if (!formData.companyName.trim()) {
+      setErrorMessage("Please enter your builder or company name.");
+      return;
+    }
+
+    if (!formData.projectLocation.trim()) {
+      setErrorMessage("Please enter your project location.");
+      return;
+    }
+
+    if (!formData.projectStage.trim()) {
+      setErrorMessage("Please select your current project stage.");
+      return;
+    }
+
+    if (!formData.mainChallenge.trim()) {
+      setErrorMessage("Please select your main project challenge.");
+      return;
+    }
+
     setLoading(true);
 
     try {
+      // Step 2: Save complete inquiry in MySQL CRM database first
       const res = await fetch("/api/builder-leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          source: "Veer Real Estate Website – Builder Consultation Form",
+        }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to submit request.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        throw new Error(
+          data?.error || "Failed to save consultation inquiry. Please try again."
+        );
       }
 
+      // Step 3: Only after successful DB submission, prepare and open WhatsApp
+      const whatsappUrl = buildBuilderConsultationWhatsappUrl(
+        formData,
+        content.hero.whatsappNumber
+      );
+      setSubmittedWhatsappUrl(whatsappUrl);
       setSubmitted(true);
 
       if (content.form.redirectToWhatsapp !== false) {
-        const message =
-          `*New Builder Consultation Request*%0A%0A` +
-          `*Full Name:* ${encodeURIComponent(formData.fullName)}%0A` +
-          `*Phone / WhatsApp:* ${encodeURIComponent(formData.phone)}%0A` +
-          `*Builder / Company:* ${encodeURIComponent(formData.companyName)}%0A` +
-          `*Project Location:* ${encodeURIComponent(formData.projectLocation)}%0A` +
-          `*Current Project Stage:* ${encodeURIComponent(formData.projectStage || "Not Specified")}%0A` +
-          `*Main Challenge:* ${encodeURIComponent(formData.mainChallenge || "Not Specified")}`;
-
-        const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${message}`;
-        window.open(whatsappUrl, "_blank");
+        const popup = window.open(
+          whatsappUrl,
+          "_blank",
+          "noopener,noreferrer"
+        );
+        if (!popup || popup.closed || typeof popup.closed === "undefined") {
+          setPopupBlocked(true);
+        }
       }
     } catch (err: any) {
       console.error("Lead submission error:", err);
-      alert(err.message || "Submission failed. Redirecting to WhatsApp...");
-      if (content.form.redirectToWhatsapp !== false) {
-        window.open(`https://wa.me/${whatsappDigits}`, "_blank");
-      }
+      // Database failure must NOT open WhatsApp or clear form fields
+      setErrorMessage(
+        err?.message ||
+          "Unable to save your consultation request right now. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -590,9 +643,42 @@ export default function BuilderConsultationClient({
                     <p className="text-slate-600 text-sm max-w-sm mx-auto leading-relaxed">
                       {renderSuccessMessage(content.form.successMessage)}
                     </p>
+                    {popupBlocked && submittedWhatsappUrl && (
+                      <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 max-w-sm mx-auto">
+                        Your inquiry has been saved, and your browser blocked the WhatsApp popup. Click the button below to continue to WhatsApp and press Send.
+                      </div>
+                    )}
+                    {submittedWhatsappUrl && (
+                      <div className="pt-1">
+                        <a
+                          href={submittedWhatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider shadow-md transition-colors"
+                        >
+                          <MessageSquare className="w-4 h-4" />
+                          <span>Open WhatsApp Chat</span>
+                        </a>
+                      </div>
+                    )}
                     <div className="pt-2">
                       <button
-                        onClick={() => setSubmitted(false)}
+                        type="button"
+                        onClick={() => {
+                          setSubmitted(false);
+                          setPopupBlocked(false);
+                          setSubmittedWhatsappUrl("");
+                          setErrorMessage("");
+                          setFormData({
+                            fullName: "",
+                            phone: "",
+                            companyName: "",
+                            projectLocation: "",
+                            projectStage: "",
+                            mainChallenge: "",
+                            otherInformation: "",
+                          });
+                        }}
                         className="text-xs font-semibold text-[#B87A18] hover:underline cursor-pointer"
                       >
                         Submit another inquiry
@@ -711,12 +797,41 @@ export default function BuilderConsultationClient({
                       </div>
                     </div>
 
+                    {/* Row 5: Other Information (Optional) */}
+                    <div>
+                      <label
+                        htmlFor="otherInformation"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Other Information
+                      </label>
+                      <textarea
+                        id="otherInformation"
+                        name="otherInformation"
+                        rows={3}
+                        value={formData.otherInformation}
+                        onChange={handleChange}
+                        placeholder="Describe your project requirements or share any additional information..."
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3D9C7] focus:border-[#E8AA38] focus:ring-2 focus:ring-[#E8AA38]/20 text-sm outline-none transition-all placeholder:text-slate-400 bg-white resize-y"
+                      />
+                    </div>
+
+                    {errorMessage && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+                      >
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                        <span>{errorMessage}</span>
+                      </div>
+                    )}
+
                     {/* Submit Button */}
                     <div className="pt-2">
                       <button
                         type="submit"
                         disabled={loading}
-                        className="w-full py-4 px-6 rounded-xl text-slate-950 font-bold text-sm uppercase tracking-wider bg-gradient-to-r from-[#F9C354] via-[#F1B33B] to-[#D89423] hover:from-[#fcd37a] hover:to-[#e59d28] shadow-lg shadow-[#E8AA38]/25 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer flex items-center justify-center gap-2"
+                        className="w-full py-4 px-6 rounded-xl text-slate-950 font-bold text-sm uppercase tracking-wider bg-gradient-to-r from-[#F9C354] via-[#F1B33B] to-[#D89423] hover:from-[#fcd37a] hover:to-[#e59d28] shadow-lg shadow-[#E8AA38]/25 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         {loading ? (
                           <span>Connecting...</span>

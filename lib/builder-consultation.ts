@@ -124,7 +124,7 @@ export const DEFAULT_BUILDER_CONSULTATION_CONTENT: BuilderConsultationContent = 
     primaryCtaText: 'BOOK A CONSULTATION',
     phoneDisplay: '+91 97270 27052',
     phoneHref: '+919727027052',
-    whatsappNumber: '919727027052',
+    whatsappNumber: '919376996179',
     heroImage: '/images/sudhir-hero-final.jpg',
     heroImageAlt: 'Sudhir Prajapati - Veer Real Estate - Builder Bhai',
   },
@@ -347,4 +347,59 @@ export function mergeBuilderConsultationContent(
 
 function structuredCloneFallback<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
+}
+
+export const BUILDER_WHATSAPP_NUMBER = '919376996179';
+
+export interface BuilderConsultationSubmissionPayload {
+  fullName: string;
+  phone: string;
+  companyName: string;
+  projectLocation: string;
+  projectStage: string;
+  mainChallenge: string;
+  otherInformation?: string;
+}
+
+export function buildBuilderConsultationWhatsappMessage(
+  data: BuilderConsultationSubmissionPayload
+): string {
+  const otherInfo = (data.otherInformation || '').trim() || 'Not provided';
+  return [
+    'Hello Sudhir Bhai,',
+    '',
+    'A new Builder Consultation Request has been received from the Veer Real Estate website.',
+    '',
+    'CUSTOMER DETAILS:',
+    '',
+    `Full Name: ${data.fullName.trim()}`,
+    '',
+    `WhatsApp Number: ${data.phone.trim()}`,
+    '',
+    `Builder / Company Name: ${data.companyName.trim()}`,
+    '',
+    `Project Location: ${data.projectLocation.trim()}`,
+    '',
+    `Project Stage: ${data.projectStage.trim()}`,
+    '',
+    `Main Challenge: ${data.mainChallenge.trim()}`,
+    '',
+    'Other Information:',
+    otherInfo,
+    '',
+    'Source: Veer Real Estate Website – Builder Consultation Form.',
+    '',
+    'Please follow up with this inquiry.',
+  ].join('\n');
+}
+
+export function buildBuilderConsultationWhatsappUrl(
+  data: BuilderConsultationSubmissionPayload,
+  configuredNumber?: string
+): string {
+  const digits = (configuredNumber || '').replace(/[^\d]/g, '');
+  const targetNumber =
+    !digits || digits === '919727027052' ? BUILDER_WHATSAPP_NUMBER : digits;
+  const message = buildBuilderConsultationWhatsappMessage(data);
+  return `https://wa.me/${targetNumber}?text=${encodeURIComponent(message)}`;
 }

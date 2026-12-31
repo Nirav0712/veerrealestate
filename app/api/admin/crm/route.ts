@@ -66,23 +66,36 @@ export async function GET(request: NextRequest) {
         SUM(CASE WHEN status = 'Contacted' THEN 1 ELSE 0 END) as contactedCount,
         SUM(CASE WHEN status = 'Qualified' THEN 1 ELSE 0 END) as qualifiedCount,
         SUM(CASE WHEN status = 'Site Visit Scheduled' THEN 1 ELSE 0 END) as siteVisitCount,
+        SUM(CASE WHEN status = 'Negotiation' THEN 1 ELSE 0 END) as negotiationCount,
+        SUM(CASE WHEN status = 'Lost' THEN 1 ELSE 0 END) as lostCount,
         SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END) as convertedCount,
         SUM(CASE WHEN leadType = 'property' THEN 1 ELSE 0 END) as propertyInquiriesCount,
         SUM(CASE WHEN leadType = 'project' THEN 1 ELSE 0 END) as projectInquiriesCount,
-        SUM(CASE WHEN leadType = 'contact' THEN 1 ELSE 0 END) as contactInquiriesCount
+        SUM(CASE WHEN leadType = 'contact' THEN 1 ELSE 0 END) as contactInquiriesCount,
+        SUM(CASE WHEN leadType = 'builder' THEN 1 ELSE 0 END) as builderInquiriesCount
       FROM crm_inquiries
+      WHERE (is_archived = 0 OR is_archived IS NULL)
     `);
 
-    const metrics = metricsRows[0] || {
-      totalCount: 0,
-      newCount: 0,
-      contactedCount: 0,
-      qualifiedCount: 0,
-      siteVisitCount: 0,
-      convertedCount: 0,
-      propertyInquiriesCount: 0,
-      projectInquiriesCount: 0,
-      contactInquiriesCount: 0,
+    const rawMetrics = metricsRows[0] || {};
+    const metrics = {
+      ...rawMetrics,
+      total: Number(rawMetrics.totalCount || 0),
+      byStatus: {
+        New: Number(rawMetrics.newCount || 0),
+        Contacted: Number(rawMetrics.contactedCount || 0),
+        Qualified: Number(rawMetrics.qualifiedCount || 0),
+        'Site Visit Scheduled': Number(rawMetrics.siteVisitCount || 0),
+        Negotiation: Number(rawMetrics.negotiationCount || 0),
+        Converted: Number(rawMetrics.convertedCount || 0),
+        Lost: Number(rawMetrics.lostCount || 0),
+      },
+      byLeadType: {
+        property: Number(rawMetrics.propertyInquiriesCount || 0),
+        project: Number(rawMetrics.projectInquiriesCount || 0),
+        contact: Number(rawMetrics.contactInquiriesCount || 0),
+        builder: Number(rawMetrics.builderInquiriesCount || 0),
+      },
     };
 
     return NextResponse.json({

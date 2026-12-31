@@ -79,6 +79,39 @@ export async function PATCH(
       return NextResponse.json({ error: 'Inquiry not found' }, { status: 404 });
     }
 
+    // Keep linked builder_leads record in sync if this CRM row originated from builder consultation
+    const leadUpdates: string[] = [];
+    const leadValues: any[] = [];
+    if (status !== undefined) {
+      const builderAllowed = ['New', 'Contacted', 'Qualified', 'Converted', 'Lost'];
+      const mappedStatus = builderAllowed.includes(status)
+        ? status
+        : status === 'Site Visit Scheduled' || status === 'Negotiation'
+        ? 'Qualified'
+        : 'Contacted';
+      leadUpdates.push('status = ?');
+      leadValues.push(mappedStatus);
+    }
+    if (assignedTo !== undefined) {
+      leadUpdates.push('assignedTo = ?');
+      leadValues.push(assignedTo || null);
+    }
+    if (internalNotes !== undefined) {
+      leadUpdates.push('internalNotes = ?');
+      leadValues.push(internalNotes || null);
+    }
+    if (followUpDate !== undefined) {
+      leadUpdates.push('followUpDate = ?');
+      leadValues.push(followUpDate || null);
+    }
+    if (leadUpdates.length > 0) {
+      leadValues.push(inquiryId);
+      await pool.query(
+        `UPDATE builder_leads SET ${leadUpdates.join(', ')}, updated_at = NOW() WHERE crmInquiryId = ?`,
+        leadValues
+      );
+    }
+
     return NextResponse.json({
       success: true,
       inquiry: rows[0],
@@ -108,6 +141,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Invalid inquiry ID' }, { status: 400 });
     }
 
+    await pool.query('UPDATE builder_leads SET crmInquiryId = NULL WHERE crmInquiryId = ?', [inquiryId]);
     await pool.query('DELETE FROM crm_inquiries WHERE id = ?', [inquiryId]);
 
     return NextResponse.json({

@@ -179,6 +179,7 @@ export default function AdminDashboard() {
       if (!res.ok) throw new Error(data.error || 'Failed to update inquiry');
       showToast(`Inquiry marked as ${status}`);
       fetchCrmInquiries(crmSearch, crmStatusFilter, crmTypeFilter);
+      fetchLeads(leadSearch, leadStatusFilter);
       if (selectedInquiry && selectedInquiry.id === id) {
         setSelectedInquiry({
           ...selectedInquiry,
@@ -202,6 +203,7 @@ export default function AdminDashboard() {
       showToast('Inquiry deleted successfully');
       setSelectedInquiry(null);
       fetchCrmInquiries(crmSearch, crmStatusFilter, crmTypeFilter);
+      fetchLeads(leadSearch, leadStatusFilter);
     } catch (err: any) {
       alert(err.message || 'Error deleting inquiry');
     }
@@ -934,6 +936,7 @@ export default function AdminDashboard() {
         setSelectedLead(data.lead);
       }
       fetchLeads(leadSearch, leadStatusFilter);
+      fetchCrmInquiries(crmSearch, crmStatusFilter, crmTypeFilter);
     } catch (err: any) {
       alert(err.message);
     }
@@ -947,6 +950,7 @@ export default function AdminDashboard() {
       showToast('Lead deleted');
       setSelectedLead(null);
       fetchLeads(leadSearch, leadStatusFilter);
+      fetchCrmInquiries(crmSearch, crmStatusFilter, crmTypeFilter);
     } catch (err: any) {
       alert(err.message);
     }
@@ -2531,17 +2535,28 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="space-y-3 text-xs">
-                    <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="font-semibold text-slate-600">Phone / WhatsApp:</span>
+                    <div className="grid grid-cols-2 gap-2">
                       <a
-                        href={`https://wa.me/${selectedLead.phone.replace(/[^\d]/g, '')}`}
+                        href={`https://wa.me/${(selectedLead.phone || '').replace(/[^\d]/g, '')}?text=${encodeURIComponent(`Hello ${selectedLead.fullName}, thank you for submitting your builder consultation request for ${selectedLead.projectLocation || 'your project'} at Veer Real Estate.`)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="font-bold text-emerald-600 hover:underline flex items-center gap-1"
+                        className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold hover:bg-emerald-100 flex items-center justify-center gap-1.5 transition"
                       >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        {selectedLead.phone}
+                        <MessageSquare className="w-4 h-4 text-emerald-600" />
+                        Chat WhatsApp
                       </a>
+                      <a
+                        href={`tel:${selectedLead.phone}`}
+                        className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 font-bold hover:bg-blue-100 flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Phone className="w-4 h-4 text-blue-600" />
+                        Call Client
+                      </a>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <span className="font-semibold text-slate-600">WhatsApp / Phone:</span>
+                      <span className="font-bold text-slate-800">{selectedLead.phone}</span>
                     </div>
 
                     {selectedLead.email && (
@@ -2557,16 +2572,21 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-1">
-                      <span className="font-semibold text-slate-600 block">Primary Challenge:</span>
+                      <span className="font-semibold text-slate-600 block">Main Challenge:</span>
                       <p className="font-semibold text-amber-700">{selectedLead.mainChallenge}</p>
                     </div>
 
-                    {selectedLead.requirements && (
-                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-1">
-                        <span className="font-semibold text-slate-600 block">Additional Notes / Requirements:</span>
-                        <p className="text-slate-700">{selectedLead.requirements}</p>
-                      </div>
-                    )}
+                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-1">
+                      <span className="font-semibold text-slate-600 block">Other Information:</span>
+                      <p className="text-slate-700 whitespace-pre-line">
+                        {selectedLead.otherInformation || selectedLead.requirements || 'Not provided'}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <span className="font-semibold text-slate-600">Inquiry Source:</span>
+                      <span className="font-medium text-slate-700 text-right">{selectedLead.source || 'Builder Consultation Page'}</span>
+                    </div>
                   </div>
 
                   {/* Status & Assignment Editor */}
@@ -2587,8 +2607,20 @@ export default function AdminDashboard() {
                     </div>
 
                     <div>
+                      <label className="font-semibold text-slate-700 mb-1 block">Follow-Up Date</label>
+                      <input
+                        key={`lead-followup-${selectedLead.id}`}
+                        type="date"
+                        value={selectedLead.followUpDate ? String(selectedLead.followUpDate).split('T')[0] : ''}
+                        onChange={(e) => updateLeadStatus(selectedLead.id, selectedLead.status, selectedLead.internalNotes, selectedLead.assignedTo, e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      />
+                    </div>
+
+                    <div>
                       <label className="font-semibold text-slate-700 mb-1 block">Assigned Advisor</label>
                       <input
+                        key={`lead-assign-${selectedLead.id}`}
                         type="text"
                         placeholder="e.g. Sudhir Prajapati"
                         defaultValue={selectedLead.assignedTo || ''}
@@ -2600,6 +2632,7 @@ export default function AdminDashboard() {
                     <div>
                       <label className="font-semibold text-slate-700 mb-1 block">Internal Follow-Up Notes</label>
                       <textarea
+                        key={`lead-notes-${selectedLead.id}`}
                         rows={3}
                         placeholder="Add private consultation notes, discussion points..."
                         defaultValue={selectedLead.internalNotes || ''}
@@ -2616,7 +2649,7 @@ export default function AdminDashboard() {
                         Delete Lead
                       </button>
                       <span className="text-[11px] text-slate-400">
-                        Submitted: {new Date(selectedLead.created_at).toLocaleDateString()}
+                        Submitted: {new Date(selectedLead.created_at).toLocaleString()}
                       </span>
                     </div>
                   </div>
@@ -2754,6 +2787,7 @@ export default function AdminDashboard() {
                   className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-700"
                 >
                   <option value="all">All Inquiry Types ({crmMetrics.total || crmInquiries.length})</option>
+                  <option value="builder">Builder Consultations ({crmMetrics.byLeadType?.builder || 0})</option>
                   <option value="property">Property Inquiries ({crmMetrics.byLeadType?.property || 0})</option>
                   <option value="project">Project Inquiries ({crmMetrics.byLeadType?.project || 0})</option>
                   <option value="contact">Contact Page Leads ({crmMetrics.byLeadType?.contact || 0})</option>
@@ -2814,12 +2848,14 @@ export default function AdminDashboard() {
                                   ? 'bg-blue-100 text-blue-800'
                                   : inq.leadType === 'project'
                                   ? 'bg-purple-100 text-purple-800'
+                                  : inq.leadType === 'builder'
+                                  ? 'bg-amber-100 text-amber-800'
                                   : 'bg-slate-100 text-slate-700'
                               }`}>
                                 {inq.leadType}
                               </span>
-                              <span className="font-medium text-slate-800 truncate max-w-[150px] inline-block align-bottom">
-                                {inq.propertyTitle || inq.projectTitle || inq.source || 'General'}
+                              <span className="font-medium text-slate-800 truncate max-w-[180px] inline-block align-bottom">
+                                {inq.propertyTitle || inq.projectTitle || inq.projectName || inq.subject || inq.source || 'General'}
                               </span>
                             </td>
                             <td className="py-3 px-4">
@@ -2918,11 +2954,11 @@ export default function AdminDashboard() {
                     )}
 
                     {/* Linked Record Details */}
-                    {(selectedInquiry.propertyTitle || selectedInquiry.projectTitle) && (
+                    {(selectedInquiry.propertyTitle || selectedInquiry.projectTitle || selectedInquiry.projectName) && (
                       <div className="bg-amber-50/60 p-3 rounded-xl border border-amber-200/60">
                         <span className="font-bold text-amber-900 block mb-1">Inquired For:</span>
                         <div className="font-semibold text-slate-800">
-                          {selectedInquiry.propertyTitle || selectedInquiry.projectTitle}
+                          {selectedInquiry.propertyTitle || selectedInquiry.projectTitle || selectedInquiry.projectName}
                         </div>
                         {selectedInquiry.propertyId && (
                           <Link
@@ -2947,11 +2983,18 @@ export default function AdminDashboard() {
 
                     {/* Customer Message */}
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="font-semibold text-slate-600 block mb-1">Customer Message:</span>
-                      <p className="text-slate-800 italic leading-relaxed">
-                        &quot;{selectedInquiry.message || 'No specific message provided.'}&quot;
+                      <span className="font-semibold text-slate-600 block mb-1">Inquiry Details / Message:</span>
+                      <p className="text-slate-800 leading-relaxed whitespace-pre-line">
+                        {selectedInquiry.message || 'No specific message provided.'}
                       </p>
                     </div>
+
+                    {selectedInquiry.source && (
+                      <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                        <span className="font-semibold text-slate-600">Source:</span>
+                        <span className="font-medium text-slate-700 text-right">{selectedInquiry.source}</span>
+                      </div>
+                    )}
 
                     {/* Status Changer */}
                     <div>
@@ -2986,6 +3029,7 @@ export default function AdminDashboard() {
                     <div>
                       <label className="font-semibold text-slate-700 mb-1 block">Assigned Advisor / Agent</label>
                       <input
+                        key={`crm-assign-${selectedInquiry.id}`}
                         type="text"
                         placeholder="e.g. Sudhir Prajapati"
                         defaultValue={selectedInquiry.assignedTo || ''}
@@ -2998,6 +3042,7 @@ export default function AdminDashboard() {
                     <div>
                       <label className="font-semibold text-slate-700 mb-1 block">Internal Follow-Up Notes</label>
                       <textarea
+                        key={`crm-notes-${selectedInquiry.id}`}
                         rows={3}
                         placeholder="Add private inquiry notes, budget discussion, site visit notes..."
                         defaultValue={selectedInquiry.internalNotes || ''}

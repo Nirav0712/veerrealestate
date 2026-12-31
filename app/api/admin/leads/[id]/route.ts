@@ -60,9 +60,38 @@ export async function PATCH(
       [id]
     );
 
+    const updatedLead = updated[0];
+    if (updatedLead?.crmInquiryId) {
+      const crmUpdates: string[] = [];
+      const crmValues: any[] = [];
+      if (body.status !== undefined) {
+        crmUpdates.push('status = ?');
+        crmValues.push(body.status);
+      }
+      if (body.assignedTo !== undefined) {
+        crmUpdates.push('assignedTo = ?');
+        crmValues.push(body.assignedTo || null);
+      }
+      if (body.internalNotes !== undefined) {
+        crmUpdates.push('internalNotes = ?');
+        crmValues.push(body.internalNotes || null);
+      }
+      if (body.followUpDate !== undefined) {
+        crmUpdates.push('followUpDate = ?');
+        crmValues.push(body.followUpDate || null);
+      }
+      if (crmUpdates.length > 0) {
+        crmValues.push(updatedLead.crmInquiryId);
+        await pool.query(
+          `UPDATE crm_inquiries SET ${crmUpdates.join(', ')}, updated_at = NOW() WHERE id = ?`,
+          crmValues
+        );
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      lead: updated[0],
+      lead: updatedLead,
     });
   } catch (error: any) {
     console.error('[admin/leads/[id]] Error updating lead:', error);
@@ -80,7 +109,16 @@ export async function DELETE(
     if ('errorResponse' in authResult) return authResult.errorResponse;
 
     const { id } = await params;
+    const [existingRows] = await pool.query<RowDataPacket[]>(
+      'SELECT crmInquiryId FROM builder_leads WHERE id = ? LIMIT 1',
+      [id]
+    );
+    const crmInquiryId = existingRows[0]?.crmInquiryId;
+
     await pool.query('DELETE FROM builder_leads WHERE id = ?', [id]);
+    if (crmInquiryId) {
+      await pool.query('DELETE FROM crm_inquiries WHERE id = ?', [crmInquiryId]);
+    }
 
     return NextResponse.json({ success: true, message: 'Lead deleted successfully' });
   } catch (error: any) {
