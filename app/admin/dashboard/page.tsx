@@ -116,8 +116,10 @@ export default function AdminDashboard() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToastType(type);
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
@@ -920,6 +922,8 @@ export default function AdminDashboard() {
   const [leadSearch, setLeadSearch] = useState('');
   const [leadStatusFilter, setLeadStatusFilter] = useState('all');
   const [selectedLead, setSelectedLead] = useState<any | null>(null);
+  const [deleteConfirmLeadId, setDeleteConfirmLeadId] = useState<number | null>(null);
+  const [isDeletingLead, setIsDeletingLead] = useState(false);
 
   const updateLeadStatus = async (id: number, status: string, notes?: string, assignedTo?: string, followUpDate?: string) => {
     try {
@@ -943,16 +947,36 @@ export default function AdminDashboard() {
   };
 
   const deleteLead = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this lead?')) return;
+    if (isDeletingLead) return;
+    setIsDeletingLead(true);
     try {
       const res = await fetch(`/api/admin/leads/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete lead');
-      showToast('Lead deleted');
-      setSelectedLead(null);
-      fetchLeads(leadSearch, leadStatusFilter);
-      fetchCrmInquiries(crmSearch, crmStatusFilter, crmTypeFilter);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to delete builder lead');
+      }
+      setLeads((prev) => prev.filter((item) => item.id !== id));
+      if (selectedLead?.id === id) {
+        setSelectedLead(null);
+      }
+      if (data.deletedCrmInquiryId) {
+        const deletedCrmId = Number(data.deletedCrmInquiryId);
+        setCrmInquiries((prev) => prev.filter((inq) => inq.id !== deletedCrmId));
+        if (selectedInquiry?.id === deletedCrmId) {
+          setSelectedInquiry(null);
+        }
+      }
+      setDeleteConfirmLeadId(null);
+      showToast('Builder lead deleted successfully', 'success');
+      await Promise.all([
+        fetchLeads(leadSearch, leadStatusFilter),
+        fetchCrmInquiries(crmSearch, crmStatusFilter, crmTypeFilter),
+      ]);
     } catch (err: any) {
-      alert(err.message);
+      setDeleteConfirmLeadId(null);
+      showToast(err.message || 'Failed to delete builder lead', 'error');
+    } finally {
+      setIsDeletingLead(false);
     }
   };
 
@@ -1205,8 +1229,18 @@ export default function AdminDashboard() {
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col md:flex-row font-sans">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+        <div
+          className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border animate-in fade-in slide-in-from-bottom-3 duration-200 ${
+            toastType === 'error'
+              ? 'bg-red-950 text-white border-red-800'
+              : 'bg-slate-900 text-white border-slate-700'
+          }`}
+        >
+          {toastType === 'error' ? (
+            <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+          )}
           <span className="text-sm font-semibold">{toastMessage}</span>
         </div>
       )}
@@ -2504,12 +2538,25 @@ export default function AdminDashboard() {
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right">
-                            <button
-                              onClick={(e) => { e.stopPropagation(); setSelectedLead(ld); }}
-                              className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
-                            >
-                              Details
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setSelectedLead(ld); }}
+                                className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+                              >
+                                Details
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setDeleteConfirmLeadId(ld.id); }}
+                                disabled={isDeletingLead && deleteConfirmLeadId === ld.id}
+                                className="p-1.5 text-red-600 hover:text-red-800 rounded-lg hover:bg-red-50 border border-transparent hover:border-red-100 cursor-pointer disabled:opacity-50"
+                                title="Delete Lead"
+                                aria-label={`Delete lead ${ld.fullName}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -2643,9 +2690,12 @@ export default function AdminDashboard() {
 
                     <div className="pt-2 flex justify-between items-center">
                       <button
-                        onClick={() => deleteLead(selectedLead.id)}
-                        className="text-xs text-red-600 hover:text-red-700 font-semibold cursor-pointer"
+                        type="button"
+                        onClick={() => setDeleteConfirmLeadId(selectedLead.id)}
+                        disabled={isDeletingLead}
+                        className="inline-flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 font-semibold cursor-pointer disabled:opacity-50"
                       >
+                        <Trash2 className="w-3.5 h-3.5" />
                         Delete Lead
                       </button>
                       <span className="text-[11px] text-slate-400">
@@ -4913,6 +4963,39 @@ export default function AdminDashboard() {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Builder Lead Confirmation Modal */}
+        {deleteConfirmLeadId !== null && (
+          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 text-center space-y-4">
+              <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <h3 className="font-bold text-lg text-slate-900">Delete Builder Lead?</h3>
+              <p className="text-xs text-slate-500">
+                Are you sure you want to permanently delete this builder lead?
+              </p>
+              <div className="flex gap-2 justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmLeadId(null)}
+                  disabled={isDeletingLead}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteLead(deleteConfirmLeadId)}
+                  disabled={isDeletingLead}
+                  className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold shadow-md hover:bg-red-700 cursor-pointer disabled:opacity-50"
+                >
+                  {isDeletingLead ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
             </div>
           </div>
         )}

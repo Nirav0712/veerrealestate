@@ -2,7 +2,8 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
 import pool from '@/lib/db';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdmin, requirePermission } from '@/lib/auth';
+import type { ResultSetHeader } from 'mysql2';
 import type { RowDataPacket } from 'mysql2';
 
 // PATCH /api/admin/crm/[id] - Update inquiry status, notes, assignment, followUpDate
@@ -131,28 +132,58 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let conn: Awaited<ReturnType<typeof pool.getConnection>> | null = null;
   try {
-    const authResult = await requireAdmin(request);
+    const authResult = await requirePermission(request, 'crm', 'delete');
     if ('errorResponse' in authResult) return authResult.errorResponse;
 
     const { id } = await params;
-    const inquiryId = parseInt(id);
-    if (isNaN(inquiryId)) {
+    if (!/^\d+$/.test(String(id || ''))) {
+      return NextResponse.json({ error: 'Invalid inquiry ID' }, { status: 400 });
+    }
+    const inquiryId = Number(id);
+    if (!Number.isSafeInteger(inquiryId) || inquiryId <= 0) {
       return NextResponse.json({ error: 'Invalid inquiry ID' }, { status: 400 });
     }
 
-    await pool.query('UPDATE builder_leads SET crmInquiryId = NULL WHERE crmInquiryId = ?', [inquiryId]);
-    await pool.query('DELETE FROM crm_inquiries WHERE id = ?', [inquiryId]);
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    await conn.query(
+      'UPDATE builder_leads SET crmInquiryId = NULL WHERE crmInquiryId = ?',
+      [inquiryId]
+    );
+    const [deleteRes] = await conn.query<ResultSetHeader>(
+      'DELETE FROM crm_inquiries WHERE id = ?',
+      [inquiryId]
+    );
+
+    if (deleteRes.affectedRows === 0) {
+      await conn.rollback();
+      return NextResponse.json({ error: 'Inquiry not found' }, { status: 404 });
+    }
+
+    await conn.commit();
 
     return NextResponse.json({
       success: true,
+      deletedId: inquiryId,
       message: 'Inquiry deleted successfully',
     });
-  } catch (error: any) {
+  } catch (error) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch {
+        // ignore rollback error
+      }
+    }
     console.error('[admin/crm/[id]] Error deleting inquiry:', error);
     return NextResponse.json(
       { error: 'Failed to delete inquiry' },
       { status: 500 }
     );
+  } finally {
+    if (conn) conn.release();
   }
 }
